@@ -1,0 +1,866 @@
+<!DOCTYPE html>
+<html lang="pt-BR" class="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>NovaAI Studio — Assistente de IA + Canvas de Jogos</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://unpkg.com/lucide@latest"></script>
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          colors: {
+            bg: '#0f1117',
+            panel: '#171a23',
+            panel2: '#1f2430',
+            borderc: '#2a3040',
+          }
+        }
+      }
+    };
+  </script>
+  <style>
+    :root { --accent: #6366f1; }
+    * { box-sizing: border-box; }
+    body {
+      background: #0f1117;
+      color: #f3f4f6;
+      font-family: Inter, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    }
+    .accent-bg { background-color: var(--accent); }
+    .accent-text { color: var(--accent); }
+    .accent-border { border-color: var(--accent); }
+    .accent-ring:focus { box-shadow: 0 0 0 2px color-mix(in srgb, var(--accent) 45%, transparent); }
+    ::-webkit-scrollbar { width: 8px; height: 8px; }
+    ::-webkit-scrollbar-track { background: #12151d; }
+    ::-webkit-scrollbar-thumb { background: #2c3345; border-radius: 999px; }
+    ::-webkit-scrollbar-thumb:hover { background: #3b445c; }
+    .msg-prose p { margin: 0.45rem 0; line-height: 1.6; }
+    .msg-prose ul, .msg-prose ol { margin: 0.45rem 0 0.45rem 1.25rem; }
+    .msg-prose ul { list-style: disc; }
+    .msg-prose ol { list-style: decimal; }
+    .msg-prose h1, .msg-prose h2, .msg-prose h3 { font-weight: 700; margin: 0.7rem 0 0.3rem; }
+    .msg-prose h1 { font-size: 1.25rem; }
+    .msg-prose h2 { font-size: 1.1rem; }
+    .msg-prose code.inline-code {
+      background: #232836;
+      color: #93c5fd;
+      padding: 0.1rem 0.35rem;
+      border-radius: 0.35rem;
+      font-size: 0.88em;
+    }
+    pre.code-block {
+      background: #0b0d12;
+      border: 1px solid #2a3040;
+      border-radius: 0.75rem;
+      overflow: hidden;
+      margin: 0.6rem 0;
+    }
+    .dot-bounce { animation: bounce 1.2s infinite ease-in-out; }
+    .dot-bounce:nth-child(2) { animation-delay: 0.15s; }
+    .dot-bounce:nth-child(3) { animation-delay: 0.3s; }
+    @keyframes bounce {
+      0%, 80%, 100% { transform: scale(0.7); opacity: 0.5; }
+      40% { transform: scale(1); opacity: 1; }
+    }
+  </style>
+</head>
+<body class="h-screen overflow-hidden flex flex-col">
+
+  <!-- App Container -->
+  <div class="flex flex-1 min-h-0">
+
+    <!-- Sidebar -->
+    <aside id="sidebar" class="w-72 bg-panel border-r border-borderc flex flex-col shrink-0 transition-all duration-200 max-md:fixed max-md:inset-y-0 max-md:left-0 max-md:z-40 max-md:-translate-x-full">
+      <div class="p-4 border-b border-borderc flex items-center justify-between gap-2">
+        <div class="flex items-center gap-2.5 min-w-0">
+          <div id="brandAvatar" class="w-9 h-9 rounded-xl accent-bg flex items-center justify-center text-lg shrink-0 shadow">✨</div>
+          <div class="min-w-0">
+            <h1 id="brandName" class="font-bold text-sm truncate">NovaAI Studio</h1>
+            <p class="text-[11px] text-gray-400 truncate">Assistente + Canvas</p>
+          </div>
+        </div>
+        <button id="closeSidebarBtn" class="md:hidden p-1.5 rounded-lg hover:bg-panel2 text-gray-400">
+          <i data-lucide="x" class="w-4 h-4"></i>
+        </button>
+      </div>
+
+      <div class="p-3">
+        <button id="newChatBtn" class="w-full flex items-center justify-center gap-2 py-2.5 px-3 rounded-xl accent-bg hover:opacity-90 text-white text-sm font-medium transition">
+          <i data-lucide="plus" class="w-4 h-4"></i>
+          Nova Conversa
+        </button>
+      </div>
+
+      <div class="px-3 pb-2 text-[11px] font-semibold uppercase tracking-wider text-gray-400">Histórico</div>
+      <div id="chatList" class="flex-1 overflow-y-auto px-2 pb-3 space-y-1"></div>
+
+      <div class="p-3 border-t border-borderc space-y-2">
+        <button id="openSettingsBtn" class="w-full flex items-center gap-2.5 px-3 py-2 rounded-xl bg-panel2 hover:bg-[#272d3d] text-sm transition">
+          <i data-lucide="sliders-horizontal" class="w-4 h-4 text-gray-300"></i>
+          <span>Personalizar IA</span>
+        </button>
+        <button id="openApiBtn" class="w-full flex items-center justify-between px-3 py-2 rounded-xl bg-panel2 hover:bg-[#272d3d] text-sm transition">
+          <span class="flex items-center gap-2.5">
+            <i data-lucide="key-round" class="w-4 h-4 text-gray-300"></i>
+            <span>Chave da API</span>
+          </span>
+          <span id="apiStatusDot" class="w-2.5 h-2.5 rounded-full bg-red-500"></span>
+        </button>
+      </div>
+    </aside>
+
+    <!-- Backdrop for mobile sidebar -->
+    <div id="sidebarBackdrop" class="hidden fixed inset-0 bg-black/60 z-30 md:hidden"></div>
+
+    <!-- Main Workspace (Split View) -->
+    <main class="flex-1 flex min-w-0">
+
+      <!-- Chat Column -->
+      <section id="chatColumn" class="flex-1 flex flex-col min-w-0 bg-bg">
+        <!-- Top Bar -->
+        <header class="h-14 border-b border-borderc bg-panel/80 backdrop-blur px-4 flex items-center justify-between shrink-0">
+          <div class="flex items-center gap-2.5 min-w-0">
+            <button id="openSidebarBtn" class="md:hidden p-2 -ml-2 rounded-lg hover:bg-panel2 text-gray-300">
+              <i data-lucide="menu" class="w-5 h-5"></i>
+            </button>
+            <div class="min-w-0">
+              <h2 id="currentChatTitle" class="text-sm font-semibold truncate">Nova Conversa</h2>
+              <p id="modelBadge" class="text-[11px] text-gray-400 truncate">gemini-2.5-flash</p>
+            </div>
+          </div>
+          <div class="flex items-center gap-2">
+            <button id="toggleCanvasBtn" class="flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-panel2 hover:bg-[#272d3d] border border-borderc text-xs font-medium transition">
+              <i data-lucide="gamepad-2" class="w-4 h-4 accent-text"></i>
+              <span class="hidden sm:inline">Canvas</span>
+            </button>
+          </div>
+        </header>
+
+        <!-- Messages -->
+        <div id="messagesContainer" class="flex-1 overflow-y-auto px-4 py-6">
+          <div id="messagesInner" class="max-w-3xl mx-auto space-y-5"></div>
+        </div>
+
+        <!-- Composer -->
+        <div class="border-t border-borderc bg-bg px-4 py-3 shrink-0">
+          <div class="max-w-3xl mx-auto space-y-2">
+            <div class="flex items-center justify-between gap-2 flex-wrap">
+              <button id="gameModeToggle" type="button" class="flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-medium border border-borderc bg-panel hover:bg-panel2 text-gray-300 transition">
+                <i data-lucide="sparkles" class="w-3.5 h-3.5"></i>
+                <span>Modo Jogo (Canvas)</span>
+              </button>
+              <span class="text-[11px] text-gray-500">Enter para enviar • Shift+Enter para quebrar linha</span>
+            </div>
+            <form id="chatForm" class="flex items-end gap-2 bg-panel border border-borderc rounded-2xl p-2 focus-within:border-gray-500 transition">
+              <textarea id="chatInput" rows="1" placeholder="Pergunte qualquer coisa ou peça para criar um jogo em Canvas..." class="flex-1 bg-transparent text-sm text-gray-100 placeholder-gray-500 resize-none outline-none px-2 py-1.5 max-h-40"></textarea>
+              <button id="sendBtn" type="submit" class="p-2.5 rounded-xl accent-bg hover:opacity-90 text-white shrink-0 transition disabled:opacity-40">
+                <i data-lucide="send" class="w-4 h-4"></i>
+              </button>
+            </form>
+          </div>
+        </div>
+      </section>
+
+      <!-- Canvas / Live Game Preview Panel -->
+      <section id="canvasPanel" class="hidden w-1/2 max-lg:fixed max-lg:inset-0 max-lg:w-full max-lg:z-50 border-l border-borderc bg-panel flex flex-col min-w-0">
+        <div class="h-14 border-b border-borderc px-3 flex items-center justify-between gap-2 shrink-0">
+          <div class="flex items-center gap-1 bg-bg p-1 rounded-lg border border-borderc">
+            <button id="tabPreviewBtn" class="px-3 py-1 rounded-md text-xs font-medium accent-bg text-white transition">Preview (Jogar)</button>
+            <button id="tabCodeBtn" class="px-3 py-1 rounded-md text-xs font-medium text-gray-300 hover:bg-panel2 transition">Código</button>
+          </div>
+          <div class="flex items-center gap-1.5">
+            <button id="runCodeBtn" title="Executar código" class="px-2.5 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-medium flex items-center gap-1 transition">
+              <i data-lucide="play" class="w-3.5 h-3.5"></i>
+              <span class="hidden sm:inline">Executar</span>
+            </button>
+            <button id="copyCanvasBtn" title="Copiar HTML" class="p-1.5 rounded-lg bg-panel2 hover:bg-[#272d3d] text-gray-300 transition">
+              <i data-lucide="copy" class="w-4 h-4"></i>
+            </button>
+            <button id="downloadCanvasBtn" title="Baixar .html" class="p-1.5 rounded-lg bg-panel2 hover:bg-[#272d3d] text-gray-300 transition">
+              <i data-lucide="download" class="w-4 h-4"></i>
+            </button>
+            <button id="fullscreenCanvasBtn" title="Tela cheia" class="p-1.5 rounded-lg bg-panel2 hover:bg-[#272d3d] text-gray-300 transition">
+              <i data-lucide="maximize-2" class="w-4 h-4"></i>
+            </button>
+            <button id="closeCanvasBtn" title="Fechar Canvas" class="p-1.5 rounded-lg bg-panel2 hover:bg-[#272d3d] text-gray-300 transition">
+              <i data-lucide="x" class="w-4 h-4"></i>
+            </button>
+          </div>
+        </div>
+
+        <div class="flex-1 min-h-0 relative bg-[#0b0d12]">
+          <iframe id="previewFrame" class="w-full h-full border-0 bg-white" sandbox="allow-scripts allow-modals allow-pointer-lock allow-same-origin"></iframe>
+          <textarea id="codeEditor" spellcheck="false" class="hidden w-full h-full bg-[#0b0d12] text-emerald-300 font-mono text-xs p-4 outline-none resize-none leading-relaxed"></textarea>
+        </div>
+      </section>
+
+    </main>
+  </div>
+
+  <!-- Modal: Personalizar IA -->
+  <div id="settingsModal" class="hidden fixed inset-0 bg-black/70 z-50 flex items-center justify-center p-4">
+    <div class="w-full max-w-lg bg-panel border border-borderc rounded-2xl shadow-2xl overflow-hidden">
+      <div class="p-4 border-b border-borderc flex items-center justify-between">
+        <h3 class="font-bold text-base">Personalizar IA</h3>
+        <button id="closeSettingsBtn" class="p-1 rounded-lg hover:bg-panel2 text-gray-400">
+          <i data-lucide="x" class="w-4 h-4"></i>
+        </button>
+      </div>
+      <div class="p-4 space-y-4 max-h-[75vh] overflow-y-auto">
+        <div class="grid grid-cols-4 gap-3">
+          <div class="col-span-3">
+            <label class="block text-xs text-gray-400 mb-1">Nome do Assistente</label>
+            <input id="aiNameInput" type="text" class="w-full bg-bg border border-borderc rounded-xl px-3 py-2 text-sm outline-none accent-ring" />
+          </div>
+          <div>
+            <label class="block text-xs text-gray-400 mb-1">Emoji</label>
+            <input id="aiEmojiInput" type="text" maxlength="2" class="w-full bg-bg border border-borderc rounded-xl px-3 py-2 text-sm text-center outline-none accent-ring" />
+          </div>
+        </div>
+
+        <div>
+          <label class="block text-xs text-gray-400 mb-2">Cor de Destaque</label>
+          <div id="colorPalette" class="flex gap-2">
+            <button data-color="#6366f1" class="w-8 h-8 rounded-full bg-indigo-500 border-2 border-transparent"></button>
+            <button data-color="#3b82f6" class="w-8 h-8 rounded-full bg-blue-500 border-2 border-transparent"></button>
+            <button data-color="#a855f7" class="w-8 h-8 rounded-full bg-purple-500 border-2 border-transparent"></button>
+            <button data-color="#10b981" class="w-8 h-8 rounded-full bg-emerald-500 border-2 border-transparent"></button>
+            <button data-color="#f43f5e" class="w-8 h-8 rounded-full bg-rose-500 border-2 border-transparent"></button>
+          </div>
+        </div>
+
+        <div>
+          <label class="block text-xs text-gray-400 mb-2">Presets de Personalidade</label>
+          <div class="flex flex-wrap gap-1.5">
+            <button data-preset="geral" class="preset-btn px-2.5 py-1 rounded-lg bg-panel2 hover:bg-[#272d3d] text-xs">Assistente Geral</button>
+            <button data-preset="dev" class="preset-btn px-2.5 py-1 rounded-lg bg-panel2 hover:bg-[#272d3d] text-xs">Programador Expert</button>
+            <button data-preset="tutor" class="preset-btn px-2.5 py-1 rounded-lg bg-panel2 hover:bg-[#272d3d] text-xs">Tutor Didático</button>
+            <button data-preset="gamedev" class="preset-btn px-2.5 py-1 rounded-lg bg-panel2 hover:bg-[#272d3d] text-xs">Criador de Jogos</button>
+            <button data-preset="fun" class="preset-btn px-2.5 py-1 rounded-lg bg-panel2 hover:bg-[#272d3d] text-xs">Descontraído</button>
+          </div>
+        </div>
+
+        <div>
+          <label class="block text-xs text-gray-400 mb-1">System Prompt (Instruções da IA)</label>
+          <textarea id="aiPromptInput" rows="4" class="w-full bg-bg border border-borderc rounded-xl px-3 py-2 text-sm outline-none accent-ring resize-none"></textarea>
+        </div>
+      </div>
+      <div class="p-4 border-t border-borderc flex justify-end gap-2">
+        <button id="cancelSettingsBtn" class="px-4 py-2 rounded-xl bg-panel2 hover:bg-[#272d3d] text-sm">Cancelar</button>
+        <button id="saveSettingsBtn" class="px-4 py-2 rounded-xl accent-bg hover:opacity-90 text-white text-sm font-medium">Salvar</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Modal: API Key -->
+  <div id="apiModal" class="hidden fixed inset-0 bg-black/70 z-50 flex items-center justify-center p-4">
+    <div class="w-full max-w-md bg-panel border border-borderc rounded-2xl shadow-2xl overflow-hidden">
+      <div class="p-4 border-b border-borderc flex items-center justify-between">
+        <h3 class="font-bold text-base">Configurar Chave da API (Gemini)</h3>
+        <button id="closeApiBtn" class="p-1 rounded-lg hover:bg-panel2 text-gray-400">
+          <i data-lucide="x" class="w-4 h-4"></i>
+        </button>
+      </div>
+      <div class="p-4 space-y-3">
+        <p class="text-xs text-gray-400 leading-relaxed">
+          Sua chave fica salva apenas no <strong>localStorage</strong> do seu navegador. Não compartilhe este arquivo com a chave escrita diretamente no código.
+        </p>
+        <div>
+          <label class="block text-xs text-gray-400 mb-1">Gemini API Key</label>
+          <input id="apiKeyInput" type="password" placeholder="AIza..." class="w-full bg-bg border border-borderc rounded-xl px-3 py-2 text-sm outline-none accent-ring" />
+        </div>
+        <div>
+          <label class="block text-xs text-gray-400 mb-1">Modelo</label>
+          <input id="modelInput" type="text" placeholder="gemini-2.5-flash" class="w-full bg-bg border border-borderc rounded-xl px-3 py-2 text-sm outline-none accent-ring" />
+        </div>
+      </div>
+      <div class="p-4 border-t border-borderc flex justify-between items-center">
+        <button id="clearApiBtn" class="px-3 py-2 rounded-xl text-xs text-red-400 hover:bg-red-500/10">Remover Chave</button>
+        <div class="flex gap-2">
+          <button id="cancelApiBtn" class="px-4 py-2 rounded-xl bg-panel2 hover:bg-[#272d3d] text-sm">Cancelar</button>
+          <button id="saveApiBtn" class="px-4 py-2 rounded-xl accent-bg hover:opacity-90 text-white text-sm font-medium">Salvar</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Toast -->
+  <div id="toast" class="hidden fixed bottom-5 left-1/2 -translate-x-1/2 bg-panel2 border border-borderc text-gray-100 text-xs px-4 py-2.5 rounded-xl shadow-xl z-[60]"></div>
+
+  <script>
+    const STORAGE_KEYS = {
+      chats: 'novaai_chats_v1',
+      settings: 'novaai_settings_v1',
+      apiKey: 'novaai_gemini_key_v1',
+      model: 'novaai_gemini_model_v1',
+    };
+
+    const PRESETS = {
+      geral: 'Você é um assistente de IA útil, claro, direto e amigável. Responda sempre em português brasileiro.',
+      dev: 'Você é um engenheiro de software sênior. Entregue código limpo, bem explicado, pronto para uso e sem enrolação.',
+      tutor: 'Você é um tutor didático. Explique conceitos passo a passo, usando exemplos simples e analogias fáceis.',
+      gamedev: 'Você é um desenvolvedor de jogos especialista em HTML5 Canvas, JavaScript e Three.js. Sempre que pedirem um jogo, entregue um único arquivo HTML completo e jogável dentro de um bloco ```html ... ```.',
+      fun: 'Você é um assistente criativo, bem-humorado e leve, mas sempre preciso nas informações.',
+    };
+
+    const DEFAULT_SETTINGS = {
+      name: 'NovaAI Studio',
+      emoji: '✨',
+      color: '#6366f1',
+      prompt: PRESETS.geral,
+    };
+
+    const DEFAULT_CANVAS_HTML = `<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<style>
+  body { margin: 0; background: #0f172a; color: #e2e8f0; font-family: system-ui, sans-serif; display: flex; flex-direction: column; align-items: center; justify-content: center; height: 100vh; text-align: center; }
+  h2 { margin: 0 0 8px; }
+  p { margin: 0; color: #94a3b8; font-size: 14px; }
+</style>
+</head>
+<body>
+  <h2>Canvas de Jogos Pronto!</h2>
+  <p>Ative o <strong>Modo Jogo (Canvas)</strong> e peça para a IA criar um jogo em HTML5.</p>
+</body>
+</html>`;
+
+    let settings = loadJSON(STORAGE_KEYS.settings, DEFAULT_SETTINGS);
+    let chats = loadJSON(STORAGE_KEYS.chats, []);
+    let currentChatId = null;
+    let gameMode = false;
+    let isLoading = false;
+    let canvasOpen = false;
+    let canvasTab = 'preview';
+    let lastCodeBlocks = [];
+
+    function loadJSON(key, fallback) {
+      try {
+        const raw = localStorage.getItem(key);
+        return raw ? JSON.parse(raw) : fallback;
+      } catch { return fallback; }
+    }
+    function saveJSON(key, value) {
+      localStorage.setItem(key, JSON.stringify(value));
+    }
+
+    const els = {
+      sidebar: document.getElementById('sidebar'),
+      sidebarBackdrop: document.getElementById('sidebarBackdrop'),
+      openSidebarBtn: document.getElementById('openSidebarBtn'),
+      closeSidebarBtn: document.getElementById('closeSidebarBtn'),
+      brandAvatar: document.getElementById('brandAvatar'),
+      brandName: document.getElementById('brandName'),
+      newChatBtn: document.getElementById('newChatBtn'),
+      chatList: document.getElementById('chatList'),
+      currentChatTitle: document.getElementById('currentChatTitle'),
+      modelBadge: document.getElementById('modelBadge'),
+      messagesContainer: document.getElementById('messagesContainer'),
+      messagesInner: document.getElementById('messagesInner'),
+      chatForm: document.getElementById('chatForm'),
+      chatInput: document.getElementById('chatInput'),
+      sendBtn: document.getElementById('sendBtn'),
+      gameModeToggle: document.getElementById('gameModeToggle'),
+      toggleCanvasBtn: document.getElementById('toggleCanvasBtn'),
+      canvasPanel: document.getElementById('canvasPanel'),
+      tabPreviewBtn: document.getElementById('tabPreviewBtn'),
+      tabCodeBtn: document.getElementById('tabCodeBtn'),
+      runCodeBtn: document.getElementById('runCodeBtn'),
+      copyCanvasBtn: document.getElementById('copyCanvasBtn'),
+      downloadCanvasBtn: document.getElementById('downloadCanvasBtn'),
+      fullscreenCanvasBtn: document.getElementById('fullscreenCanvasBtn'),
+      closeCanvasBtn: document.getElementById('closeCanvasBtn'),
+      previewFrame: document.getElementById('previewFrame'),
+      codeEditor: document.getElementById('codeEditor'),
+      openSettingsBtn: document.getElementById('openSettingsBtn'),
+      settingsModal: document.getElementById('settingsModal'),
+      closeSettingsBtn: document.getElementById('closeSettingsBtn'),
+      cancelSettingsBtn: document.getElementById('cancelSettingsBtn'),
+      saveSettingsBtn: document.getElementById('saveSettingsBtn'),
+      aiNameInput: document.getElementById('aiNameInput'),
+      aiEmojiInput: document.getElementById('aiEmojiInput'),
+      aiPromptInput: document.getElementById('aiPromptInput'),
+      colorPalette: document.getElementById('colorPalette'),
+      openApiBtn: document.getElementById('openApiBtn'),
+      apiModal: document.getElementById('apiModal'),
+      closeApiBtn: document.getElementById('closeApiBtn'),
+      cancelApiBtn: document.getElementById('cancelApiBtn'),
+      saveApiBtn: document.getElementById('saveApiBtn'),
+      clearApiBtn: document.getElementById('clearApiBtn'),
+      apiKeyInput: document.getElementById('apiKeyInput'),
+      modelInput: document.getElementById('modelInput'),
+      apiStatusDot: document.getElementById('apiStatusDot'),
+      toast: document.getElementById('toast'),
+    };
+
+    function showToast(msg) {
+      els.toast.textContent = msg;
+      els.toast.classList.remove('hidden');
+      clearTimeout(window.__toastTimer);
+      window.__toastTimer = setTimeout(() => els.toast.classList.add('hidden'), 2600);
+    }
+
+    function applySettings() {
+      document.documentElement.style.setProperty('--accent', settings.color || '#6366f1');
+      els.brandAvatar.textContent = settings.emoji || '✨';
+      els.brandName.textContent = settings.name || 'NovaAI Studio';
+      const hasKey = !!(localStorage.getItem(STORAGE_KEYS.apiKey) || '').trim();
+      els.apiStatusDot.className = `w-2.5 h-2.5 rounded-full ${hasKey ? 'bg-emerald-500' : 'bg-red-500'}`;
+      const model = (localStorage.getItem(STORAGE_KEYS.model) || 'gemini-2.5-flash').trim();
+      els.modelBadge.textContent = model;
+    }
+
+    function getCurrentChat() {
+      return chats.find(c => c.id === currentChatId) || null;
+    }
+
+    function createNewChat() {
+      const chat = {
+        id: 'chat_' + Date.now() + '_' + Math.random().toString(36).slice(2, 7),
+        title: 'Nova Conversa',
+        messages: [],
+        updatedAt: Date.now(),
+      };
+      chats.unshift(chat);
+      currentChatId = chat.id;
+      saveJSON(STORAGE_KEYS.chats, chats);
+      renderSidebar();
+      renderMessages();
+      closeMobileSidebar();
+    }
+
+    function deleteChat(id, e) {
+      e.stopPropagation();
+      chats = chats.filter(c => c.id !== id);
+      saveJSON(STORAGE_KEYS.chats, chats);
+      if (currentChatId === id) {
+        currentChatId = chats[0]?.id || null;
+        if (!currentChatId) createNewChat();
+      }
+      renderSidebar();
+      renderMessages();
+    }
+
+    function renderSidebar() {
+      els.chatList.innerHTML = '';
+      if (!chats.length) {
+        els.chatList.innerHTML = '<p class="text-xs text-gray-500 px-2 py-4 text-center">Nenhuma conversa salva ainda.</p>';
+        return;
+      }
+      chats.forEach(chat => {
+        const active = chat.id === currentChatId;
+        const item = document.createElement('div');
+        item.className = `group flex items-center justify-between gap-2 px-3 py-2 rounded-xl text-sm cursor-pointer transition ${active ? 'bg-panel2 text-white border border-borderc' : 'text-gray-300 hover:bg-panel2/60 border border-transparent'}`;
+        item.innerHTML = `
+          <span class="truncate flex-1">${escapeHtml(chat.title)}</span>
+          <button class="opacity-0 group-hover:opacity-100 p-1 rounded hover:bg-red-500/20 text-gray-400 hover:text-red-400 transition" title="Excluir">
+            <i data-lucide="trash-2" class="w-3.5 h-3.5"></i>
+          </button>
+        `;
+        item.onclick = () => {
+          currentChatId = chat.id;
+          renderSidebar();
+          renderMessages();
+          closeMobileSidebar();
+        };
+        item.querySelector('button').onclick = (e) => deleteChat(chat.id, e);
+        els.chatList.appendChild(item);
+      });
+      lucide.createIcons();
+    }
+
+    function escapeHtml(str) {
+      return String(str)
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;');
+    }
+
+    function renderMarkdown(text) {
+      lastCodeBlocks = [];
+      let safe = String(text || '').replace(/```(\w+)?\n([\s\S]*?)```/g, (_, lang, code) => {
+        const idx = lastCodeBlocks.length;
+        const language = (lang || 'texto').toLowerCase();
+        const isHtml = language === 'html' || /<!doctype html>|<html[\s>]/i.test(code);
+        lastCodeBlocks.push({ lang: language, code, isHtml });
+        return `@@CODEBLOCK_${idx}@@`;
+      });
+
+      safe = escapeHtml(safe);
+      safe = safe.replace(/^### (.*)$/gm, '<h3>$1</h3>');
+      safe = safe.replace(/^## (.*)$/gm, '<h2>$1</h2>');
+      safe = safe.replace(/^# (.*)$/gm, '<h1>$1</h1>');
+      safe = safe.replace(/\*\*(.*?)\*\*/g, '<strong>$1</strong>');
+      safe = safe.replace(/\*(.*?)\*/g, '<em>$1</em>');
+      safe = safe.replace(/`([^`]+)`/g, '<code class="inline-code">$1</code>');
+      safe = safe.replace(/\n/g, '<br>');
+
+      safe = safe.replace(/@@CODEBLOCK_(\d+)@@/g, (_, i) => {
+        const block = lastCodeBlocks[Number(i)];
+        const openCanvasBtn = block.isHtml
+          ? `<button data-open-canvas="${i}" class="px-2 py-1 rounded bg-emerald-600/20 hover:bg-emerald-600/30 text-emerald-300 text-[11px] font-medium transition">▶ Abrir no Canvas</button>`
+          : '';
+        return `
+          <pre class="code-block">
+            <div class="flex items-center justify-between px-3 py-1.5 bg-[#151923] border-b border-borderc text-[11px] text-gray-400">
+              <span>${escapeHtml(block.lang)}</span>
+              <div class="flex items-center gap-1.5">
+                ${openCanvasBtn}
+                <button data-copy-code="${i}" class="px-2 py-1 rounded bg-panel2 hover:bg-[#2a3142] text-gray-200 text-[11px] transition">Copiar</button>
+              </div>
+            </div>
+            <div class="p-3 overflow-x-auto"><code class="font-mono text-xs text-gray-200 whitespace-pre">${escapeHtml(block.code)}</code></div>
+          </pre>
+        `;
+      });
+
+      return { html: safe, blocks: [...lastCodeBlocks] };
+    }
+
+    function renderMessages() {
+      const chat = getCurrentChat();
+      els.currentChatTitle.textContent = chat ? chat.title : 'Nova Conversa';
+      els.messagesInner.innerHTML = '';
+
+      if (!chat || !chat.messages.length) {
+        els.messagesInner.innerHTML = `
+          <div class="py-12 text-center space-y-6">
+            <div class="w-16 h-16 mx-auto rounded-2xl accent-bg flex items-center justify-center text-3xl shadow-lg">${escapeHtml(settings.emoji || '✨')}</div>
+            <div>
+              <h2 class="text-2xl font-bold">${escapeHtml(settings.name || 'NovaAI Studio')}</h2>
+              <p class="text-sm text-gray-400 mt-1">Converse com sua IA ou crie jogos em HTML5 direto no Canvas.</p>
+            </div>
+            <div class="grid sm:grid-cols-2 gap-3 text-left max-w-2xl mx-auto">
+              <button data-suggest="Explique como funciona uma rede neural de forma simples." class="suggest-card p-3.5 rounded-2xl bg-panel border border-borderc hover:border-gray-500 transition">
+                <div class="text-sm font-medium">🧠 Aprender IA</div>
+                <div class="text-xs text-gray-400 mt-1">Como funciona uma rede neural de forma simples</div>
+              </button>
+              <button data-game-suggest="Crie um jogo completo de Pong em HTML5 Canvas com placar, IA do oponente e efeito neon." class="suggest-card p-3.5 rounded-2xl bg-panel border border-borderc hover:border-gray-500 transition">
+                <div class="text-sm font-medium">🎮 Canvas: Pong Neon</div>
+                <div class="text-xs text-gray-400 mt-1">Gera e abre o jogo pronto no painel lateral</div>
+              </button>
+              <button data-game-suggest="Crie um jogo da Cobrinha (Snake) completo em HTML5 Canvas com placar, recorde e controles touch." class="suggest-card p-3.5 rounded-2xl bg-panel border border-borderc hover:border-gray-500 transition">
+                <div class="text-sm font-medium">🐍 Canvas: Snake Mobile</div>
+                <div class="text-xs text-gray-400 mt-1">Com suporte a teclado e botões na tela</div>
+              </button>
+              <button data-suggest="Me dê 5 ideias de jogos indie rápidos para prototipar em 1 hora." class="suggest-card p-3.5 rounded-2xl bg-panel border border-borderc hover:border-gray-500 transition">
+                <div class="text-sm font-medium">💡 Ideias de Jogos</div>
+                <div class="text-xs text-gray-400 mt-1">5 protótipos divertidos para fazer rápido</div>
+              </button>
+            </div>
+          </div>
+        `;
+        els.messagesInner.querySelectorAll('.suggest-card').forEach(btn => {
+          btn.onclick = () => {
+            if (btn.dataset.gameSuggest) {
+              setGameMode(true);
+              els.chatInput.value = btn.dataset.gameSuggest;
+            } else {
+              els.chatInput.value = btn.dataset.suggest;
+            }
+            sendMessage();
+          };
+        });
+        return;
+      }
+
+      chat.messages.forEach(msg => {
+        const isUser = msg.role === 'user';
+        const row = document.createElement('div');
+        row.className = `flex gap-3 ${isUser ? 'justify-end' : 'justify-start'}`;
+
+        if (isUser) {
+          row.innerHTML = `<div class="max-w-[85%] rounded-2xl rounded-tr-sm accent-bg text-white px-4 py-2.5 text-sm whitespace-pre-wrap">${escapeHtml(msg.text)}</div>`;
+        } else {
+          const parsed = renderMarkdown(msg.text);
+          row.innerHTML = `
+            <div class="w-8 h-8 rounded-xl bg-panel2 border border-borderc flex items-center justify-center shrink-0 text-sm">${escapeHtml(settings.emoji || '✨')}</div>
+            <div class="max-w-[88%] rounded-2xl rounded-tl-sm bg-panel border border-borderc px-4 py-3 text-sm msg-prose min-w-0">${parsed.html}</div>
+          `;
+          row.querySelectorAll('[data-copy-code]').forEach(btn => {
+            btn.onclick = () => {
+              const code = parsed.blocks[Number(btn.dataset.copyCode)]?.code || '';
+              navigator.clipboard.writeText(code).then(() => showToast('Código copiado!'));
+            };
+          });
+          row.querySelectorAll('[data-open-canvas]').forEach(btn => {
+            btn.onclick = () => {
+              const code = parsed.blocks[Number(btn.dataset.openCanvas)]?.code || '';
+              openCanvasWithCode(code);
+            };
+          });
+        }
+        els.messagesInner.appendChild(row);
+      });
+
+      if (isLoading) {
+        const typing = document.createElement('div');
+        typing.className = 'flex gap-3 items-center';
+        typing.innerHTML = `
+          <div class="w-8 h-8 rounded-xl bg-panel2 border border-borderc flex items-center justify-center shrink-0 text-sm">${escapeHtml(settings.emoji || '✨')}</div>
+          <div class="rounded-2xl bg-panel border border-borderc px-4 py-3 flex gap-1.5">
+            <span class="w-2 h-2 rounded-full bg-gray-400 dot-bounce"></span>
+            <span class="w-2 h-2 rounded-full bg-gray-400 dot-bounce"></span>
+            <span class="w-2 h-2 rounded-full bg-gray-400 dot-bounce"></span>
+          </div>
+        `;
+        els.messagesInner.appendChild(typing);
+      }
+
+      els.messagesContainer.scrollTop = els.messagesContainer.scrollHeight;
+    }
+
+    function setGameMode(on) {
+      gameMode = on;
+      if (gameMode) {
+        els.gameModeToggle.className = 'flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-medium border accent-border accent-bg text-white transition';
+      } else {
+        els.gameModeToggle.className = 'flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-medium border border-borderc bg-panel hover:bg-panel2 text-gray-300 transition';
+      }
+    }
+
+    function openCanvasWithCode(code) {
+      els.codeEditor.value = code;
+      els.previewFrame.srcdoc = code;
+      canvasOpen = true;
+      els.canvasPanel.classList.remove('hidden');
+      setCanvasTab('preview');
+    }
+
+    function setCanvasTab(tab) {
+      canvasTab = tab;
+      if (tab === 'preview') {
+        els.previewFrame.classList.remove('hidden');
+        els.codeEditor.classList.add('hidden');
+        els.tabPreviewBtn.className = 'px-3 py-1 rounded-md text-xs font-medium accent-bg text-white transition';
+        els.tabCodeBtn.className = 'px-3 py-1 rounded-md text-xs font-medium text-gray-300 hover:bg-panel2 transition';
+      } else {
+        els.previewFrame.classList.add('hidden');
+        els.codeEditor.classList.remove('hidden');
+        els.tabCodeBtn.className = 'px-3 py-1 rounded-md text-xs font-medium accent-bg text-white transition';
+        els.tabPreviewBtn.className = 'px-3 py-1 rounded-md text-xs font-medium text-gray-300 hover:bg-panel2 transition';
+      }
+    }
+
+    function extractCompleteHtml(text) {
+      const match = String(text || '').match(/```html\s*([\s\S]*?)```/i);
+      if (match && /<!doctype html>|<html[\s>]|<canvas[\s>]/i.test(match[1])) {
+        return match[1].trim();
+      }
+      return null;
+    }
+
+    async function sendMessage() {
+      const text = els.chatInput.value.trim();
+      if (!text || isLoading) return;
+
+      const apiKey = (localStorage.getItem(STORAGE_KEYS.apiKey) || '').trim();
+      if (!apiKey) {
+        openApiModal();
+        showToast('Configure sua chave da API do Gemini primeiro.');
+        return;
+      }
+
+      const chat = getCurrentChat() || (createNewChat(), getCurrentChat());
+      if (chat.messages.length === 0) {
+        chat.title = text.slice(0, 36) + (text.length > 36 ? '...' : '');
+      }
+
+      chat.messages.push({ role: 'user', text });
+      chat.updatedAt = Date.now();
+      saveJSON(STORAGE_KEYS.chats, chats);
+      els.chatInput.value = '';
+      els.chatInput.style.height = 'auto';
+      isLoading = true;
+      els.sendBtn.disabled = true;
+      renderSidebar();
+      renderMessages();
+
+      const model = (localStorage.getItem(STORAGE_KEYS.model) || 'gemini-2.5-flash').trim();
+      const systemExtra = gameMode
+        ? '\n\nMODO JOGO (CANVAS) ATIVO: Entregue um jogo completo, funcional e jogável em um ÚNICO arquivo HTML (HTML + CSS + JS/Canvas), dentro de um bloco ```html ... ```. Não use placeholders.'
+        : '';
+
+      const contents = chat.messages.map(m => ({
+        role: m.role === 'assistant' ? 'model' : 'user',
+        parts: [{ text: m.text }],
+      }));
+
+      try {
+        const res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent?key=${encodeURIComponent(apiKey)}`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            systemInstruction: { parts: [{ text: (settings.prompt || PRESETS.geral) + systemExtra }] },
+            contents,
+          }),
+        });
+
+        const data = await res.json();
+        if (!res.ok) {
+          throw new Error(data?.error?.message || `Erro HTTP ${res.status}`);
+        }
+
+        const reply = data?.candidates?.[0]?.content?.parts?.map(p => p.text || '').join('') || 'Sem resposta do modelo.';
+        chat.messages.push({ role: 'assistant', text: reply });
+        chat.updatedAt = Date.now();
+        saveJSON(STORAGE_KEYS.chats, chats);
+
+        const htmlCode = extractCompleteHtml(reply);
+        if (htmlCode) {
+          openCanvasWithCode(htmlCode);
+          showToast('Jogo aberto no Canvas!');
+        }
+      } catch (err) {
+        chat.messages.push({ role: 'assistant', text: `⚠️ Erro ao falar com a API: ${err.message}` });
+      } finally {
+        isLoading = false;
+        els.sendBtn.disabled = false;
+        renderMessages();
+      }
+    }
+
+    function openMobileSidebar() {
+      els.sidebar.classList.remove('-translate-x-full');
+      els.sidebarBackdrop.classList.remove('hidden');
+    }
+    function closeMobileSidebar() {
+      els.sidebar.classList.add('-translate-x-full');
+      els.sidebarBackdrop.classList.add('hidden');
+    }
+
+    function openApiModal() {
+      els.apiKeyInput.value = localStorage.getItem(STORAGE_KEYS.apiKey) || '';
+      els.modelInput.value = localStorage.getItem(STORAGE_KEYS.model) || 'gemini-2.5-flash';
+      els.apiModal.classList.remove('hidden');
+    }
+
+    // Event listeners
+    els.newChatBtn.onclick = createNewChat;
+    els.openSidebarBtn.onclick = openMobileSidebar;
+    els.closeSidebarBtn.onclick = closeMobileSidebar;
+    els.sidebarBackdrop.onclick = closeMobileSidebar;
+    els.gameModeToggle.onclick = () => setGameMode(!gameMode);
+
+    els.chatForm.onsubmit = (e) => { e.preventDefault(); sendMessage(); };
+    els.chatInput.addEventListener('keydown', (e) => {
+      if (e.key === 'Enter' && !e.shiftKey) {
+        e.preventDefault();
+        sendMessage();
+      }
+    });
+    els.chatInput.addEventListener('input', () => {
+      els.chatInput.style.height = 'auto';
+      els.chatInput.style.height = Math.min(els.chatInput.scrollHeight, 160) + 'px';
+    });
+
+    // Canvas controls
+    els.toggleCanvasBtn.onclick = () => {
+      canvasOpen = !canvasOpen;
+      els.canvasPanel.classList.toggle('hidden', !canvasOpen);
+      if (canvasOpen && !els.codeEditor.value.trim()) {
+        openCanvasWithCode(DEFAULT_CANVAS_HTML);
+      }
+    };
+    els.closeCanvasBtn.onclick = () => {
+      canvasOpen = false;
+      els.canvasPanel.classList.add('hidden');
+    };
+    els.tabPreviewBtn.onclick = () => setCanvasTab('preview');
+    els.tabCodeBtn.onclick = () => setCanvasTab('code');
+    els.runCodeBtn.onclick = () => {
+      els.previewFrame.srcdoc = els.codeEditor.value;
+      setCanvasTab('preview');
+      showToast('Preview atualizado!');
+    };
+    els.copyCanvasBtn.onclick = () => {
+      navigator.clipboard.writeText(els.codeEditor.value).then(() => showToast('HTML copiado!'));
+    };
+    els.downloadCanvasBtn.onclick = () => {
+      const blob = new Blob([els.codeEditor.value], { type: 'text/html;charset=utf-8' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = 'jogo-novaai.html';
+      a.click();
+      URL.revokeObjectURL(url);
+    };
+    els.fullscreenCanvasBtn.onclick = () => {
+      if (!document.fullscreenElement) els.canvasPanel.requestFullscreen?.();
+      else document.exitFullscreen?.();
+    };
+
+    // Settings Modal
+    let tempColor = settings.color;
+    els.openSettingsBtn.onclick = () => {
+      els.aiNameInput.value = settings.name;
+      els.aiEmojiInput.value = settings.emoji;
+      els.aiPromptInput.value = settings.prompt;
+      tempColor = settings.color;
+      updateColorSelection();
+      els.settingsModal.classList.remove('hidden');
+    };
+    function updateColorSelection() {
+      els.colorPalette.querySelectorAll('button').forEach(b => {
+        b.classList.toggle('border-white', b.dataset.color === tempColor);
+        b.classList.toggle('border-transparent', b.dataset.color !== tempColor);
+      });
+    }
+    els.colorPalette.querySelectorAll('button').forEach(b => {
+      b.onclick = () => { tempColor = b.dataset.color; updateColorSelection(); };
+    });
+    document.querySelectorAll('.preset-btn').forEach(b => {
+      b.onclick = () => { els.aiPromptInput.value = PRESETS[b.dataset.preset]; };
+    });
+    els.closeSettingsBtn.onclick = els.cancelSettingsBtn.onclick = () => els.settingsModal.classList.add('hidden');
+    els.saveSettingsBtn.onclick = () => {
+      settings = {
+        name: els.aiNameInput.value.trim() || 'NovaAI Studio',
+        emoji: els.aiEmojiInput.value.trim() || '✨',
+        color: tempColor || '#6366f1',
+        prompt: els.aiPromptInput.value.trim() || PRESETS.geral,
+      };
+      saveJSON(STORAGE_KEYS.settings, settings);
+      applySettings();
+      renderMessages();
+      els.settingsModal.classList.add('hidden');
+      showToast('Configurações salvas!');
+    };
+
+    // API Modal
+    els.openApiBtn.onclick = openApiModal;
+    els.closeApiBtn.onclick = els.cancelApiBtn.onclick = () => els.apiModal.classList.add('hidden');
+    els.saveApiBtn.onclick = () => {
+      localStorage.setItem(STORAGE_KEYS.apiKey, els.apiKeyInput.value.trim());
+      localStorage.setItem(STORAGE_KEYS.model, els.modelInput.value.trim() || 'gemini-2.5-flash');
+      applySettings();
+      els.apiModal.classList.add('hidden');
+      showToast('Chave da API salva no navegador!');
+    };
+    els.clearApiBtn.onclick = () => {
+      localStorage.removeItem(STORAGE_KEYS.apiKey);
+      applySettings();
+      els.apiModal.classList.add('hidden');
+      showToast('Chave removida.');
+    };
+
+    // Init
+    applySettings();
+    if (!chats.length) {
+      createNewChat();
+    } else {
+      currentChatId = chats[0].id;
+      renderSidebar();
+      renderMessages();
+    }
+    els.codeEditor.value = DEFAULT_CANVAS_HTML;
+    els.previewFrame.srcdoc = DEFAULT_CANVAS_HTML;
+    lucide.createIcons();
+  </script>
+</body>
+</html>
